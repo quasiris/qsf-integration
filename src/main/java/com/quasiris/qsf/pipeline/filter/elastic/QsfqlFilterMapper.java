@@ -1,6 +1,7 @@
 package com.quasiris.qsf.pipeline.filter.elastic;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.common.base.Strings;
 import com.quasiris.qsf.config.QsfSearchConfigDTO;
@@ -70,6 +71,9 @@ public class QsfqlFilterMapper {
                 break;
             case SLIDER:
                 filter = transformRangeFilter(searchFilter, elasticField);
+                break;
+            case GEO:
+                filter = transformGeoFilter(searchFilter, elasticField);
                 break;
             default:
                 throw new IllegalArgumentException("The filter type " + searchFilter.getFilterType().getCode() + " is not implemented.");
@@ -233,6 +237,28 @@ public class QsfqlFilterMapper {
 
         return (ArrayNode) rangeBuilder.root().get();
 
+    }
+
+    /**
+     * A geo filter with radius becomes a geo_distance filter (a true circle).
+     * Without radius it is only a reference point and does not restrict the result, so no filter is created.
+     */
+    protected static @Nullable ArrayNode transformGeoFilter(SearchFilter searchFilter, String elasticField) throws JsonBuilderException {
+        GeoFilterValue geoValue = searchFilter.getGeoValue();
+        if(geoValue == null || !geoValue.hasRadius()) {
+            return null;
+        }
+        if(elasticField == null) {
+            elasticField = searchFilter.getId();
+        }
+        ObjectNode geoDistance = JsonNodeFactory.instance.objectNode();
+        geoDistance.put("distance", geoValue.getRadius() + "m");
+        ObjectNode point = geoDistance.putObject(elasticField);
+        point.put("lat", geoValue.getLat());
+        point.put("lon", geoValue.getLon());
+        ArrayNode filter = JsonNodeFactory.instance.arrayNode();
+        filter.addObject().set("geo_distance", geoDistance);
+        return filter;
     }
 
     public @Nullable ArrayNode getFilterAsJson(@Nonnull List<SearchFilter> searchFilters) throws JsonBuilderException {

@@ -13,7 +13,8 @@ public enum FilterType {
     DEFINED_RANGE("defined_range"),
     SLIDER("slider"),
     TREE("tree"),
-    DATE_RANGE_IN_PERIOD("date_range_in_period");
+    DATE_RANGE_IN_PERIOD("date_range_in_period"),
+    GEO("geo");
 
 
     private final String code;

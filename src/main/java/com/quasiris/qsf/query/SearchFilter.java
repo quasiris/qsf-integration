@@ -25,6 +25,8 @@ public class SearchFilter extends BaseSearchFilter {
 
     private RangeFilterValue<?> rangeValue;
 
+    private GeoFilterValue geoValue;
+
     public List<String> getValues() {
         return values;
     }
@@ -233,6 +235,14 @@ public class SearchFilter extends BaseSearchFilter {
         return searchFilter;
     }
 
+    public GeoFilterValue getGeoValue() {
+        return geoValue;
+    }
+
+    public void setGeoValue(GeoFilterValue geoValue) {
+        this.geoValue = geoValue;
+    }
+
     public String getFieldName() {
         return fieldName;
     }
@@ -250,6 +260,7 @@ public class SearchFilter extends BaseSearchFilter {
                 ", name='" + name + '\'' +
                 ", values=" + values +
                 ", rangeFilterValue=" + rangeValue +
+                ", geoValue=" + geoValue +
                 ", filterOperator=" + filterOperator +
                 ", filterDataType=" + filterDataType +
                 "}\n";

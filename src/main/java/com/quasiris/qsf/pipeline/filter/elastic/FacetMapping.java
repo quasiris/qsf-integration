@@ -8,6 +8,11 @@ public class FacetMapping {
     private String id;
     private String name;
     private String type;
+
+    /**
+     * For distance facets: id of the geo filter that provides the reference point.
+     */
+    private String geoField;
     private FacetKeyMapper facetKeyMapper;
     private FacetFilterMapper facetFilterMapper;
 
@@ -89,5 +94,13 @@ public class FacetMapping {
 
     public void setFacetFilterMapper(FacetFilterMapper facetFilterMapper) {
         this.facetFilterMapper = facetFilterMapper;
+    }
+
+    public String getGeoField() {
+        return geoField;
+    }
+
+    public void setGeoField(String geoField) {
+        this.geoField = geoField;
     }
 }

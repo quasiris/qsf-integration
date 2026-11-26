@@ -118,8 +118,17 @@ public class SearchQueryMapper {
         mapDateRangeFilter(searchFilterDTO, searchFilter);
         mapRelativeDateRangeFilter(searchFilterDTO, searchFilter);
         mapDateRangeInPeriodFilter(searchFilterDTO, searchFilter);
+        mapGeoFilter(searchFilterDTO, searchFilter);
 
         return searchFilter;
+    }
+
+    public static void mapGeoFilter(SearchFilterDTO searchFilterDTO, SearchFilter searchFilter) {
+        if(searchFilterDTO.getFilterType() == null || !searchFilterDTO.getFilterType().isGeo()) {
+            return;
+        }
+        searchFilter.setFilterType(FilterType.GEO);
+        searchFilter.setGeoValue(GeoFilterParser.parse(searchFilterDTO.getPoint(), searchFilterDTO.getRadius()));
     }
 
     public static void mapTermFilter(SearchFilterDTO searchFilterDTO, SearchFilter searchFilter) {

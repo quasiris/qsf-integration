@@ -1,5 +1,7 @@
 package com.quasiris.qsf.pipeline.filter.elastic;
 
+import com.quasiris.qsf.query.GeoFilterValue;
+import com.quasiris.qsf.query.DistanceFacet;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -33,6 +35,7 @@ public class ElasticQsfqlQueryTransformer extends  ElasticParameterQueryTransfor
         try {
             transformParameter();
             transformSourceFields();
+            transformDistanceFields();
             transformDebug();
             transformAggregations();
             transformQuery();
@@ -122,6 +125,19 @@ public class ElasticQsfqlQueryTransformer extends  ElasticParameterQueryTransfor
                 ObjectNode filters = getFilterAsJson(filterMapper, null, FilterOperator.OR, excludedFacetIds);
                 JsonNode agg = AggregationMapper.createRangeFacet((RangeFacet) aggregation, filters);
                 jsonBuilder.json(agg);
+                hasAggs = true;
+            } else if(aggregation instanceof DistanceFacet) {
+                DistanceFacet distanceFacet = (DistanceFacet) aggregation;
+                GeoFilterValue origin = GeoQueryHelper.findGeoValue(searchQuery, distanceFacet.getGeoField());
+                if(origin == null) {
+                    // without a reference point there is no distance facet
+                    continue;
+                }
+                Set<String> excludedFacetIds = new HashSet<>();
+                excludedFacetIds.add(aggregation.getId());
+                excludedFacetIds.add(distanceFacet.getGeoField());
+                ObjectNode filters = getFilterAsJson(filterMapper, null, FilterOperator.OR, excludedFacetIds);
+                jsonBuilder.json(AggregationMapper.createDistanceFacet(distanceFacet, origin, filters));
                 hasAggs = true;
             }  else if ("categorySelect".equals(aggregation.getType())) {
                 SearchFilter categorySelectFilter = searchQuery.getSearchFilterById(aggregation.getId());
@@ -255,6 +271,16 @@ public class ElasticQsfqlQueryTransformer extends  ElasticParameterQueryTransfor
      */
     private void excludeOwnFilter(List<BaseSearchFilter> filtersCopy, QsfqlFilterMapper filterMapper, String id) {
         excludeOwnFilter(filtersCopy, filterMapper, Collections.singleton(id));
+    }
+
+    /**
+     * Distance fields are computed as script fields, when the request has a reference point for their geo field.
+     */
+    public void transformDistanceFields() {
+        if(getSearchConfig().getDisplay() == null) {
+            return;
+        }
+        GeoQueryHelper.addDistanceScriptFields(getElasticQuery(), getSearchQuery(), getSearchConfig().getDisplay().getDistanceFields());
     }
 
     public void transformQuery() {

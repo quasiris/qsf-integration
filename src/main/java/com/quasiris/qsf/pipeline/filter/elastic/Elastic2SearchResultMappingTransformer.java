@@ -1,5 +1,11 @@
 package com.quasiris.qsf.pipeline.filter.elastic;
 
+import com.quasiris.qsf.query.GeoFilterValue;
+import com.quasiris.qsf.query.DistanceFacet;
+import com.quasiris.qsf.config.DistanceFieldDTO;
+import java.util.HashSet;
+import java.util.Set;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -153,6 +159,8 @@ public class Elastic2SearchResultMappingTransformer implements SearchResultTrans
 
         if ("slider".equals(mapping.getType())) {
             return mapAggregationToSlider(facetId, aggregation, mapping);
+        } else if (DistanceFacet.TYPE.equals(mapping.getType())) {
+            return mapAggregationToDistanceFacet(facetId, aggregation, mapping);
         } else if ("navigation".equals(mapping.getType())) {
             return mapAggregationToNavigation(facetId, aggregation, mapping);
         } else if ("categorySelect".equals(mapping.getType())) {
@@ -191,6 +199,44 @@ public class Elastic2SearchResultMappingTransformer implements SearchResultTrans
         return mapAggregationToFacet(facetId, aggregation, null, 0);
     }
 
+
+    /**
+     * Distance facet: one value per ring with the ring radius in meters, the document count,
+     * a ready-made filter for the ring and selected=true for the ring that equals the current radius.
+     */
+    protected Facet mapAggregationToDistanceFacet(String facetId, Aggregation aggregation, FacetMapping mapping) {
+        Facet facet = new Facet();
+        facet.setId(mapping.getId() != null ? mapping.getId() : facetId);
+        facet.setName(mapping.getName() != null ? mapping.getName() : facetId);
+        facet.setType(DistanceFacet.TYPE);
+        facet.setValues(new ArrayList<>());
+        String geoField = mapping.getGeoField();
+        GeoFilterValue origin = GeoQueryHelper.findGeoValue(searchQuery, geoField);
+        String filterPrefix = getSearchConfigDTO().getFilter().getFilterPrefix();
+        if(filterPrefix == null) {
+            filterPrefix = "";
+        }
+        long resultCount = 0;
+        for(Bucket bucket : aggregation.getBuckets()) {
+            Integer ring;
+            try {
+                ring = (int) Double.parseDouble(String.valueOf(bucket.getKey()));
+            } catch (NumberFormatException e) {
+                continue;
+            }
+            FacetValue facetValue = new FacetValue(ring, bucket.getDoc_count());
+            if(origin != null && geoField != null) {
+                GeoFilterValue ringValue = new GeoFilterValue(origin.getLat(), origin.getLon(), ring);
+                facetValue.setFilter(filterPrefix + geoField + ".geo=" + ringValue);
+                facetValue.setSelected(ring.equals(origin.getRadius()));
+            }
+            resultCount = Math.max(resultCount, facetValue.getCount() == null ? 0 : facetValue.getCount());
+            facet.getValues().add(facetValue);
+        }
+        facet.setCount((long) facet.getValues().size());
+        facet.setResultCount(resultCount);
+        return facet;
+    }
 
     protected Facet mapAggregationToFacet(String facetId, Aggregation aggregation, FacetFilterMapper facetFilterMapper, int level) {
         Map<String, FacetMapping> facetMapping = getSearchConfigDTO().getFacet().getFacetMapping();
@@ -441,12 +487,34 @@ public class Elastic2SearchResultMappingTransformer implements SearchResultTrans
     void mapScriptedField(Document document, Hit hit) {
         // map scripted fields
         if(hit.getFields() != null) {
+            Set<String> singleValueFields = getSingleValueScriptFields();
             for(Map.Entry<String, List<Object>> field :  hit.getFields().entrySet()) {
                 if(field.getValue() != null && field.getValue().size() > 0 && field.getValue().get(0) != null) {
-                    document.setValue(field.getKey(), field.getValue());
+                    if(singleValueFields.contains(field.getKey())) {
+                        // the configuration decides the shape: a single value field is never an array
+                        document.setValue(field.getKey(), field.getValue().get(0));
+                    } else {
+                        document.setValue(field.getKey(), field.getValue());
+                    }
                 }
             }
         }
+    }
+
+    /**
+     * @return names of script fields that are configured as single value (e.g. distance fields)
+     */
+    Set<String> getSingleValueScriptFields() {
+        Set<String> singleValueFields = new HashSet<>();
+        if(searchConfigDTO == null || searchConfigDTO.getDisplay() == null || searchConfigDTO.getDisplay().getDistanceFields() == null) {
+            return singleValueFields;
+        }
+        for(DistanceFieldDTO distanceField : searchConfigDTO.getDisplay().getDistanceFields()) {
+            if(distanceField.getName() != null && !distanceField.isMultiValue()) {
+                singleValueFields.add(distanceField.getName());
+            }
+        }
+        return singleValueFields;
     }
 
     /**

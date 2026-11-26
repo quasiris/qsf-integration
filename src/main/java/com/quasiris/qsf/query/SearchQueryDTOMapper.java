@@ -88,6 +88,7 @@ public class SearchQueryDTOMapper {
         mapTermFilter(searchFilter, searchFilterDTO);
         mapRangeFilter(searchFilter, searchFilterDTO);
         mapDateRangeFilter(searchFilter, searchFilterDTO);
+        mapGeoFilter(searchFilter, searchFilterDTO);
 
         return searchFilterDTO;
     }
@@ -120,6 +121,15 @@ public class SearchQueryDTOMapper {
             searchFilterDTO.setFilterType(com.quasiris.qsf.dto.query.FilterType.RANGE);
             searchFilterDTO.setFilterDataType(com.quasiris.qsf.dto.query.FilterDataType.DATE);
         }
+    }
+
+    protected static void mapGeoFilter(SearchFilter searchFilter, SearchFilterDTO searchFilterDTO) {
+        if(searchFilter.getFilterType() != FilterType.GEO || searchFilter.getGeoValue() == null) {
+            return;
+        }
+        searchFilterDTO.setFilterType(com.quasiris.qsf.dto.query.FilterType.GEO);
+        searchFilterDTO.setPoint(searchFilter.getGeoValue().toPoint());
+        searchFilterDTO.setRadius(searchFilter.getGeoValue().getRadius());
     }
 
     protected static List<Object> mapValues(List<String> values) {

@@ -132,6 +132,11 @@ public class SearchQueryValidationFilter extends AbstractFilter {
                     validateNumericRange(filter, filterId, errors);
                 }
                 break;
+            case GEO:
+                if (filter.getGeoValue() == null) {
+                    errors.add("The filter '" + filterId + "' of type geo must have a point.");
+                }
+                break;
             default:
                 break;
         }

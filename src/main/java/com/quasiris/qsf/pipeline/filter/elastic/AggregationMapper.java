@@ -1,5 +1,10 @@
 package com.quasiris.qsf.pipeline.filter.elastic;
 
+import com.quasiris.qsf.query.GeoFilterValue;
+import com.quasiris.qsf.query.DistanceFacet;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.quasiris.qsf.commons.util.ParameterUtils;
 import com.quasiris.qsf.dto.query.HistogramFacetConfigDTO;
@@ -301,5 +306,38 @@ public class AggregationMapper {
         } catch (JsonBuilderException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    /**
+     * Distance facet as geo_distance aggregation with cumulative ranges that all start at 0.
+     */
+    public static JsonNode createDistanceFacet(DistanceFacet distanceFacet, GeoFilterValue origin, JsonNode filters) {
+        ObjectNode geoDistance = JsonNodeFactory.instance.objectNode();
+        geoDistance.put("field", distanceFacet.getFieldName() != null ? distanceFacet.getFieldName() : distanceFacet.getGeoField());
+        ObjectNode originNode = geoDistance.putObject("origin");
+        originNode.put("lat", origin.getLat());
+        originNode.put("lon", origin.getLon());
+        geoDistance.put("unit", "m");
+        geoDistance.put("keyed", false);
+        ArrayNode ranges = geoDistance.putArray("ranges");
+        for (Integer ring : distanceFacet.getRings()) {
+            if (ring == null) {
+                continue;
+            }
+            ObjectNode range = ranges.addObject();
+            range.put("key", ring.toString());
+            range.put("from", 0);
+            range.put("to", ring);
+        }
+        ObjectNode agg = JsonNodeFactory.instance.objectNode();
+        agg.putObject(distanceFacet.getId()).set("geo_distance", geoDistance);
+        if (filters == null) {
+            return agg;
+        }
+        ObjectNode wrapper = JsonNodeFactory.instance.objectNode();
+        ObjectNode wrapperBody = wrapper.putObject(distanceFacet.getId() + "_filter_wrapper");
+        wrapperBody.set("filter", filters);
+        wrapperBody.set("aggs", agg);
+        return wrapper;
     }
 }

@@ -5,6 +5,7 @@ import com.quasiris.qsf.commons.text.date.HumanDateParser;
 import com.quasiris.qsf.commons.text.date.SupportedDateFormatsParser;
 import com.quasiris.qsf.commons.util.DateUtil;
 import com.quasiris.qsf.commons.util.QsfInstant;
+import com.quasiris.qsf.dto.error.GeoSearchException;
 import com.quasiris.qsf.dto.query.*;
 import com.quasiris.qsf.query.*;
 import com.quasiris.qsf.query.FilterDataType;
@@ -286,6 +287,19 @@ public class QsfqlParser {
     }
 
 
+    SearchFilter createGeoFilter(String filterName, String[] filterValues) {
+        if(filterValues == null || filterValues.length != 1) {
+            throw new GeoSearchException(GeoSearchException.POINT_INVALID,
+                    "The geo filter f." + filterName + ".geo must have exactly one value lat,lon or lat,lon:radius.");
+        }
+        SearchFilter searchFilter = new SearchFilter();
+        searchFilter.setId(filterName);
+        searchFilter.setName(filterName);
+        searchFilter.setFilterType(FilterType.GEO);
+        searchFilter.setGeoValue(GeoFilterParser.parse(filterValues[0]));
+        return searchFilter;
+    }
+
     List<SearchFilter> createTreeFilter(String filterName, String[] filterValues) {
 
         List<SearchFilter> searchFilterList = new ArrayList<>();
@@ -539,6 +553,8 @@ public class QsfqlParser {
                     HumanDateParser humanDateParser = new HumanDateParser(filterValues[0]);
                     SearchFilter searchFilter = createHumanDateFilter(filterName, humanDateParser.getStart(), humanDateParser.getEnd());
                     query.getSearchFilterList().add(searchFilter);
+                } else if (".geo".equals(filterType)) {
+                    query.getSearchFilterList().add(createGeoFilter(filterName, filterValues));
                 } else if (".tree".equals(filterType)) {
                     List<SearchFilter> searchFilters = createTreeFilter(filterName, filterValues);
                     query.getSearchFilterList().addAll(searchFilters);

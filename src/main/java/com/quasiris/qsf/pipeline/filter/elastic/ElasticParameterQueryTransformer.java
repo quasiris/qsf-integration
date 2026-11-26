@@ -1,5 +1,7 @@
 package com.quasiris.qsf.pipeline.filter.elastic;
 
+import com.quasiris.qsf.query.GeoFilterValue;
+import com.quasiris.qsf.query.DistanceFacet;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -75,14 +77,17 @@ public class ElasticParameterQueryTransformer implements QueryTransformerIF {
             }
             valueMap.put("query", searchQuery.getQ());
         } else {
-            valueMap = parameterMapper.getMappedData();
+            valueMap = new HashMap<>(parameterMapper.getMappedData());
         }
+        // reference points of geo filters, e.g. $geo.standort in a distance sort
+        GeoQueryHelper.geoParameters(searchQuery).forEach(valueMap::putIfAbsent);
 
         elasticQuery = (ObjectNode) JsonBuilder.create().
                 valueMap(valueMap).
                 newJson(elasticQuery).
                 replace().
                 get();
+        GeoQueryHelper.assertReferencePoints(elasticQuery.get("sort"));
     }
 
 
@@ -158,6 +163,14 @@ public class ElasticParameterQueryTransformer implements QueryTransformerIF {
                 JsonNode agg = AggregationMapper.createSlider(aggregation);
                 jsonBuilder.json(agg);
                 hasAggs = true;
+            } else if(aggregation instanceof DistanceFacet) {
+                // without multi select the facet counts within the filtered result, including the own radius
+                DistanceFacet distanceFacet = (DistanceFacet) aggregation;
+                GeoFilterValue origin = GeoQueryHelper.findGeoValue(searchQuery, distanceFacet.getGeoField());
+                if(origin != null) {
+                    jsonBuilder.json(AggregationMapper.createDistanceFacet(distanceFacet, origin, null));
+                    hasAggs = true;
+                }
             } else {
                 JsonNode agg = AggregationMapper.createAgg(aggregation, false, null, variantId, searchQuery);
                 jsonBuilder.json(agg);
