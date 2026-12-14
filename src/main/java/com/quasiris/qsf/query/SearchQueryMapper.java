@@ -143,7 +143,7 @@ public class SearchQueryMapper {
                 rangeFilterValue.setMinValue(parseObjectAsDouble(searchFilterDTO.getMinValue()));
                 rangeFilterValue.setMaxValue(parseObjectAsDouble(searchFilterDTO.getMaxValue()));
                 searchFilter.setRangeValue(rangeFilterValue);
-                searchFilter.setFilterType(FilterType.RANGE);
+                searchFilter.setFilterType(isSliderFilter(searchFilterDTO) ? FilterType.SLIDER : FilterType.RANGE);
                 searchFilter.setFilterDataType(FilterDataType.NUMBER);
             } catch (SearchQueryException e) {
                 throw new SearchQueryException(e.getMessage() + " filter: " + searchFilter.getId());
@@ -167,6 +167,13 @@ public class SearchQueryMapper {
             searchFilter.setFilterType(FilterType.RANGE);
             searchFilter.setFilterDataType(FilterDataType.DATE);
         }
+    }
+
+    /**
+     * A numeric range with filterType slider keeps the type SLIDER, like {@code f.<id>.slider=} of the GET API.
+     */
+    static boolean isSliderFilter(SearchFilterDTO searchFilterDTO) {
+        return searchFilterDTO.getFilterType() == com.quasiris.qsf.dto.query.FilterType.SLIDER;
     }
 
     public static boolean isRangeFilter(SearchFilterDTO searchFilterDTO) {

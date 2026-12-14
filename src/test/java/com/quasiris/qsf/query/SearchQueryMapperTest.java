@@ -1,6 +1,7 @@
 package com.quasiris.qsf.query;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.quasiris.qsf.dto.query.SearchFilterDTO;
 import com.quasiris.qsf.dto.query.SearchQueryDTO;
 import com.quasiris.qsf.pipeline.filter.elastic.bean.ElasticResult;
 import org.junit.jupiter.api.Test;
@@ -47,6 +48,41 @@ class SearchQueryMapperTest {
         SearchQuery searchQuery = SearchQueryMapper.map(searchQueryDTO);
         SearchFilter searchFilter = (SearchFilter) searchQuery.getSearchFilterList().get(0);
         assertEquals(FilterOperator.NOT, searchFilter.getFilterOperator());
+    }
+
+    private static SearchFilter mapNumberRange(com.quasiris.qsf.dto.query.FilterType filterType) {
+        SearchFilterDTO filter = new SearchFilterDTO();
+        filter.setId("laenge");
+        filter.setFilterType(filterType);
+        filter.setMinValue(13);
+        filter.setMaxValue(15);
+        return SearchQueryMapper.map(filter);
+    }
+
+    @Test
+    void numberRangeWithFilterTypeSliderKeepsSlider() {
+        SearchFilter searchFilter = mapNumberRange(com.quasiris.qsf.dto.query.FilterType.SLIDER);
+
+        assertEquals(FilterType.SLIDER, searchFilter.getFilterType());
+        assertEquals(FilterDataType.NUMBER, searchFilter.getFilterDataType());
+        assertEquals(13.0, ((Number) searchFilter.getMinValue()).doubleValue());
+        assertEquals(15.0, ((Number) searchFilter.getMaxValue()).doubleValue());
+    }
+
+    @Test
+    void numberRangeWithFilterTypeRangeIsRange() {
+        SearchFilter searchFilter = mapNumberRange(com.quasiris.qsf.dto.query.FilterType.RANGE);
+
+        assertEquals(FilterType.RANGE, searchFilter.getFilterType());
+        assertEquals(FilterDataType.NUMBER, searchFilter.getFilterDataType());
+    }
+
+    @Test
+    void numberRangeWithoutFilterTypeIsRange() {
+        SearchFilter searchFilter = mapNumberRange(null);
+
+        assertEquals(FilterType.RANGE, searchFilter.getFilterType());
+        assertEquals(FilterDataType.NUMBER, searchFilter.getFilterDataType());
     }
 
     public SearchQueryDTO readQueryFromFile(String fileName) throws IOException {
